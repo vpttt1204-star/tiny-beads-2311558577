@@ -9,14 +9,14 @@
   --cream-card: #ffffff;
   --baby-blue: #cfe6ff;
   --baby-blue-soft: #eaf4ff;
-  --baby-blue-deep: #7aa7df;
-  --baby-blue-ink: #4f7bb5;
+  --baby-blue-deep: #4272b0;
+  --baby-blue-ink: #356199;
   --pink-pastel: #ffdce8;
   --pink-soft: #fff0f6;
-  --pink-deep: #e27ea0;
+  --pink-deep: #9d3a60;
   --lilac-soft: #eee4fb;
   --ink: #473d43;
-  --ink-muted: #7b6f76;
+  --ink-muted: #63585e;
   --border: #eadfe4;
   --border-blue: #d3e5fa;
   --danger: #d95c78;
@@ -98,18 +98,18 @@ textarea {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #8bb7ec, #7aa7df);
+  background: linear-gradient(135deg, #4b7bb8, #3d6ca8);
   color: #ffffff;
-  box-shadow: 0 8px 20px rgba(122, 167, 223, 0.34);
+  box-shadow: 0 8px 20px rgba(66, 114, 176, 0.28);
 }
 
 .btn-primary:hover {
-  background: linear-gradient(135deg, #7aa7df, #6b99d6);
+  background: linear-gradient(135deg, #3d6ca8, #325d94);
 }
 
 .btn-soft {
   background: var(--pink-soft);
-  color: #b45376;
+  color: var(--pink-deep);
   border-color: var(--pink-pastel);
 }
 
@@ -303,7 +303,7 @@ textarea {
 .hero-subtitle {
   font-size: clamp(1.1rem, 2vw, 1.45rem);
   font-weight: 700;
-  color: #8f6ca8;
+  color: #684582;
   background: var(--lilac-soft);
   padding: 6px 18px;
   border-radius: 999px;
@@ -315,7 +315,7 @@ textarea {
   font-family: var(--font-display);
   font-size: clamp(1.15rem, 2.1vw, 1.45rem);
   font-weight: 700;
-  color: #c56284;
+  color: var(--pink-deep);
 }
 
 .hero-desc {
@@ -409,7 +409,7 @@ textarea {
   top: -12px;
   right: 18px;
   background: var(--pink-soft);
-  color: #a64a6c;
+  color: var(--pink-deep);
   border: 1.5px solid var(--pink-pastel);
 }
 
@@ -437,7 +437,7 @@ textarea {
   padding: 5px 14px;
   border-radius: 999px;
   background: var(--pink-soft);
-  color: #b45376;
+  color: var(--pink-deep);
   font-size: 0.82rem;
   font-weight: 800;
   margin-bottom: 10px;
@@ -487,11 +487,11 @@ textarea {
   background: var(--baby-blue-deep);
   border-color: var(--baby-blue-deep);
   color: #ffffff;
-  box-shadow: 0 8px 18px rgba(122, 167, 223, 0.28);
+  box-shadow: 0 8px 18px rgba(66, 114, 176, 0.28);
 }
 
 .filter-count {
-  opacity: 0.85;
+  opacity: 0.96;
   font-size: 0.86em;
 }
 
@@ -544,8 +544,8 @@ textarea {
   left: 9px;
   padding: 4px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  color: #b45376;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--pink-deep);
   font-size: 0.72rem;
   font-weight: 800;
   border: 1px solid var(--pink-pastel);
@@ -588,7 +588,7 @@ textarea {
   font-family: var(--font-display);
   font-size: 1.12rem;
   font-weight: 700;
-  color: #c5587d;
+  color: var(--pink-deep);
 }
 
 .add-cart-btn {
@@ -783,7 +783,7 @@ textarea {
   margin: 14px 0 6px;
   font-family: var(--font-display);
   font-weight: 700;
-  color: #c56284;
+  color: var(--pink-deep);
 }
 
 .footer-note {
@@ -793,9 +793,10 @@ textarea {
   max-width: 340px;
 }
 
-.footer-col h4 {
+.footer-col h3 {
   margin: 0 0 12px;
   font-family: var(--font-display);
+  font-size: 1rem;
   color: var(--baby-blue-ink);
 }
 
@@ -1017,7 +1018,7 @@ textarea {
 .cart-item-price {
   font-weight: 800;
   font-size: 0.92rem;
-  color: #c5587d;
+  color: var(--pink-deep);
 }
 
 .qty-control {
@@ -1076,7 +1077,7 @@ textarea {
 }
 
 .summary-total strong {
-  color: #c5587d;
+  color: var(--pink-deep);
   font-size: 1.18rem;
 }
 
@@ -1293,10 +1294,13 @@ textarea {
   left: 50%;
   transform: translateX(-50%);
   z-index: 80;
+  width: max-content;
+  max-width: calc(100vw - 32px);
   background: #473d43;
   color: #ffffff;
   padding: 10px 18px;
-  border-radius: 999px;
+  border-radius: 16px;
+  text-align: center;
   font-size: 0.88rem;
   font-weight: 700;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);

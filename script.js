@@ -132,7 +132,7 @@
         (product) => `
       <article class="product-card">
         <div class="product-media">
-          <img src="${product.image}" alt="${escapeHtml(product.name)}" loading="lazy" />
+          <img src="${product.image}" alt="${escapeHtml(product.name)}" width="240" height="240" loading="lazy" />
           ${product.badge ? `<span class="product-badge">${escapeHtml(product.badge)}</span>` : ""}
         </div>
         <span class="product-category">${escapeHtml(product.categoryLabel)}</span>
@@ -282,6 +282,7 @@
 
   function openCart() {
     drawerBackdrop.hidden = false;
+    cartDrawer.inert = false;
     cartDrawer.classList.add("open");
     cartDrawer.setAttribute("aria-hidden", "false");
     document.body.style.overflow = "hidden";
@@ -290,6 +291,7 @@
   function closeCart() {
     cartDrawer.classList.remove("open");
     cartDrawer.setAttribute("aria-hidden", "true");
+    cartDrawer.inert = true;
     drawerBackdrop.hidden = true;
     document.body.style.overflow = "";
   }

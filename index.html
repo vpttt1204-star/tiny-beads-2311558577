@@ -13,7 +13,15 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap"
     rel="stylesheet"
+    media="print"
+    onload="this.media='all'"
   />
+  <noscript>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </noscript>
   <link rel="icon" type="image/jpeg" class="js-store-favicon" href="" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -306,7 +314,7 @@
       </div>
 
       <div class="footer-col">
-        <h4>Chính sách</h4>
+        <h3>Chính sách</h3>
         <ul>
           <li><a href="#chinh-sach-giao-hang">Chính sách giao hàng</a></li>
           <li><a href="#chinh-sach-doi-tra">Chính sách đổi trả 7 ngày</a></li>
@@ -315,7 +323,7 @@
       </div>
 
       <div class="footer-col">
-        <h4>Liên hệ</h4>
+        <h3>Liên hệ</h3>
         <ul>
           <li>Hotline/Zalo: 0901 234 567</li>
           <li>Email: hello@tinybeads.vn</li>
@@ -339,6 +347,7 @@
     id="cart-drawer"
     aria-label="Giỏ hàng và đặt hàng"
     aria-hidden="true"
+    inert
   >
     <div class="drawer-header">
       <div>
@@ -492,7 +501,7 @@
   <!-- THÔNG BÁO NHỎ KHI THÊM VÀO GIỎ -->
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="products.js"></script>
-  <script src="script.js"></script>
+  <script src="products.js" defer></script>
+  <script src="script.js" defer></script>
 </body>
 </html>
