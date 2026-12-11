@@ -1,3 +1,11 @@
+# Environment & secret files
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+
 # System files
 .DS_Store
 Thumbs.db
