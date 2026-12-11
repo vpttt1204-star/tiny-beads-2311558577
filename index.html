@@ -468,7 +468,9 @@
             <small class="field-error" id="error-consent"></small>
           </div>
 
-          <button type="submit" class="btn btn-primary btn-full">
+          <small class="field-error" id="error-submit" role="alert"></small>
+
+          <button type="submit" class="btn btn-primary btn-full" id="submit-order-btn">
             Đặt hàng ngay (COD)
           </button>
         </form>
@@ -502,6 +504,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="products.js" defer></script>
-  <script src="script.js" defer></script>
+  <script type="module" src="script.js"></script>
 </body>
 </html>

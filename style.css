@@ -97,6 +97,12 @@ textarea {
   transform: translateY(0);
 }
 
+.btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  transform: none;
+}
+
 .btn-primary {
   background: linear-gradient(135deg, #4b7bb8, #3d6ca8);
   color: #ffffff;

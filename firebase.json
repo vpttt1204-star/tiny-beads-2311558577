@@ -1,0 +1,6 @@
+{
+  "firestore": {
+    "location": "asia-southeast1",
+    "rules": "firestore.rules"
+  }
+}

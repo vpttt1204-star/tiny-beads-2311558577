@@ -2,6 +2,26 @@
  * Logic tương tác cho Tiny Beads – Tiệm Xỏ Hạt
  */
 
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
+import {
+  getFirestore,
+  collection,
+  addDoc,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA5cTitEQBBCPQoL5hloTP3CRngxW-61Is",
+  authDomain: "tiny-beads-2311558577.firebaseapp.com",
+  projectId: "tiny-beads-2311558577",
+  storageBucket: "tiny-beads-2311558577.firebasestorage.app",
+  messagingSenderId: "245573282761",
+  appId: "1:245573282761:web:35847854062e4fe9025618"
+};
+
+const firebaseApp = initializeApp(firebaseConfig);
+const db = getFirestore(firebaseApp);
+
 (() => {
   const CART_STORAGE_KEY = "tiny_beads_cart_v1";
   const SHIPPING_FEE = 25000;
@@ -10,6 +30,7 @@
   let currentCategory = "all";
   let cart = loadCart();
   let toastTimer = null;
+  let isSubmitting = false;
 
   const productsGrid = document.getElementById("products-grid");
   const filterButtons = document.querySelectorAll(".filter-btn");
@@ -40,6 +61,8 @@
   const errorPhoneEl = document.getElementById("error-phone");
   const errorAddressEl = document.getElementById("error-address");
   const errorConsentEl = document.getElementById("error-consent");
+  const errorSubmitEl = document.getElementById("error-submit");
+  const submitOrderBtn = document.getElementById("submit-order-btn");
 
   const orderModal = document.getElementById("order-modal");
   const modalCustomerNameEl = document.getElementById("modal-customer-name");
@@ -310,6 +333,7 @@
     errorPhoneEl.textContent = "";
     errorAddressEl.textContent = "";
     errorConsentEl.textContent = "";
+    if (errorSubmitEl) errorSubmitEl.textContent = "";
   }
 
   function validateOrderForm() {
@@ -430,9 +454,20 @@
     document.getElementById("san-pham").scrollIntoView({ behavior: "smooth" });
   });
 
-  checkoutForm.addEventListener("submit", (event) => {
+  function formatFirestoreError(err) {
+    const code = err && err.code ? String(err.code) : "";
+    if (code === "permission-denied") {
+      return "Chưa được phép gửi đơn hàng lên hệ thống. Vui lòng thử lại sau.";
+    }
+    if (code === "unavailable" || code === "deadline-exceeded") {
+      return "Kết nối đến máy chủ đặt hàng bị gián đoạn. Vui lòng kiểm tra mạng và thử lại.";
+    }
+    return "Không thể gửi đơn hàng lúc này. Vui lòng thử lại sau ít phút.";
+  }
+
+  checkoutForm.addEventListener("submit", async (event) => {
     event.preventDefault();
-    if (cart.length === 0) return;
+    if (cart.length === 0 || isSubmitting) return;
 
     const { isValid, data } = validateOrderForm();
     if (!isValid) return;
@@ -454,13 +489,45 @@
       total
     };
 
-    cart = [];
-    saveCart();
-    renderCart();
-    checkoutForm.reset();
-    clearFormErrors();
-    closeCart();
-    openOrderModal(order);
+    isSubmitting = true;
+    submitOrderBtn.disabled = true;
+    submitOrderBtn.textContent = "Đang gửi đơn hàng...";
+    if (errorSubmitEl) errorSubmitEl.textContent = "";
+
+    try {
+      await addDoc(collection(db, "donhang"), {
+        orderCode: order.code,
+        customerName: order.name,
+        phone: order.phone,
+        address: order.address,
+        note: order.note,
+        items: order.items,
+        subtotal: order.subtotal,
+        shippingFee: order.shipping,
+        totalAmount: order.total,
+        paymentMethod: "COD",
+        consent: true,
+        status: "new",
+        createdAt: serverTimestamp()
+      });
+
+      cart = [];
+      saveCart();
+      renderCart();
+      checkoutForm.reset();
+      clearFormErrors();
+      closeCart();
+      openOrderModal(order);
+    } catch (err) {
+      console.error("Lỗi ghi đơn hàng lên Firestore:", err);
+      const msg = formatFirestoreError(err);
+      if (errorSubmitEl) errorSubmitEl.textContent = msg;
+      showToast(msg);
+    } finally {
+      isSubmitting = false;
+      submitOrderBtn.disabled = false;
+      submitOrderBtn.textContent = "Đặt hàng ngay (COD)";
+    }
   });
 
   closeOrderModalBtn.addEventListener("click", closeOrderModal);
