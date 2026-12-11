@@ -21,3 +21,6 @@ desktop.ini
 node_modules/
 .vercel/
 .firebase/
+
+.vercel
+.env*
