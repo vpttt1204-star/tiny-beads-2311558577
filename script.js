@@ -155,7 +155,7 @@ const db = getFirestore(firebaseApp);
         (product) => `
       <article class="product-card">
         <div class="product-media">
-          <img src="${product.image}" alt="${escapeHtml(product.name)}" width="240" height="240" loading="lazy" />
+          <img src="${product.image}" alt="${escapeHtml(product.name)}" width="240" height="240" loading="lazy" decoding="async" />
           ${product.badge ? `<span class="product-badge">${escapeHtml(product.badge)}</span>` : ""}
         </div>
         <span class="product-category">${escapeHtml(product.categoryLabel)}</span>
