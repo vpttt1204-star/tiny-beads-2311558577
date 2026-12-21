@@ -1,79 +1,63 @@
 /**
- * Logic tương tác cho Tiny Beads – Tiệm Xỏ Hạt
+ * Logic điều hướng 5 trang, hiển thị 6 sản phẩm Shopee, Blog, E-Marketing (UTM)
+ * và khung tích hợp Google Analytics 4 (GA4) cho Tiny Beads – Tiệm Xỏ Hạt.
  */
 
-import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.0/firebase-app.js";
-import {
-  getFirestore,
-  collection,
-  addDoc,
-  serverTimestamp
-} from "https://www.gstatic.com/firebasejs/13.5.0/firebase-firestore.js";
+// ==========================================================
+// CẤU HÌNH GOOGLE ANALYTICS 4 (GA4)
+// Để trống cho đến khi bạn cung cấp mã Measurement ID thật (dạng G-XXXXXXXXXX).
+// Tuyệt đối không dùng mã giả.
+// ==========================================================
+const GA4_MEASUREMENT_ID = "";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyA5cTitEQBBCPQoL5hloTP3CRngxW-61Is",
-  authDomain: "tiny-beads-2311558577.firebaseapp.com",
-  projectId: "tiny-beads-2311558577",
-  storageBucket: "tiny-beads-2311558577.firebasestorage.app",
-  messagingSenderId: "245573282761",
-  appId: "1:245573282761:web:35847854062e4fe9025618"
-};
-
-const firebaseApp = initializeApp(firebaseConfig);
-const db = getFirestore(firebaseApp);
+const UTM_STORAGE_KEY = "tiny_beads_utm_v1";
 
 (() => {
-  const CART_STORAGE_KEY = "tiny_beads_cart_v1";
-  const SHIPPING_FEE = 25000;
-  const FREESHIP_THRESHOLD = 200000;
-
-  let currentCategory = "all";
-  let cart = loadCart();
+  let activeStyle = "all";
+  let searchQuery = "";
+  let lastTrackedPath = "";
   let toastTimer = null;
-  let isSubmitting = false;
 
-  const productsGrid = document.getElementById("products-grid");
-  const filterButtons = document.querySelectorAll(".filter-btn");
-  const cartCountBadge = document.getElementById("cart-count");
-  const drawerItemSummary = document.getElementById("drawer-item-summary");
-  const cartDrawer = document.getElementById("cart-drawer");
-  const drawerBackdrop = document.getElementById("drawer-backdrop");
-  const openCartBtn = document.getElementById("open-cart-btn");
-  const closeCartBtn = document.getElementById("close-cart-btn");
-  const browseProductsBtn = document.getElementById("browse-products-btn");
-  const cartEmptyEl = document.getElementById("cart-empty");
-  const cartListEl = document.getElementById("cart-list");
-  const cartCheckoutWrap = document.getElementById("cart-checkout-wrap");
-  const freeshipTextEl = document.getElementById("freeship-text");
-  const freeshipFillEl = document.getElementById("freeship-fill");
-  const summarySubtotalEl = document.getElementById("summary-subtotal");
-  const summaryShippingEl = document.getElementById("summary-shipping");
-  const summaryTotalEl = document.getElementById("summary-total");
-
-  const checkoutForm = document.getElementById("checkout-form");
-  const nameInput = document.getElementById("customer-name");
-  const phoneInput = document.getElementById("customer-phone");
-  const addressInput = document.getElementById("customer-address");
-  const noteInput = document.getElementById("customer-note");
-  const consentInput = document.getElementById("customer-consent");
-
-  const errorNameEl = document.getElementById("error-name");
-  const errorPhoneEl = document.getElementById("error-phone");
-  const errorAddressEl = document.getElementById("error-address");
-  const errorConsentEl = document.getElementById("error-consent");
-  const errorSubmitEl = document.getElementById("error-submit");
-  const submitOrderBtn = document.getElementById("submit-order-btn");
-
-  const orderModal = document.getElementById("order-modal");
-  const modalCustomerNameEl = document.getElementById("modal-customer-name");
-  const modalOrderCodeEl = document.getElementById("modal-order-code");
-  const modalOrderReceiptEl = document.getElementById("modal-order-receipt");
-  const closeOrderModalBtn = document.getElementById("close-order-modal-btn");
-
+  const pageViews = document.querySelectorAll(".page-view");
+  const navLinks = document.querySelectorAll(".nav-link");
   const menuToggleBtn = document.getElementById("menu-toggle-btn");
   const mainNav = document.getElementById("main-nav");
   const toastEl = document.getElementById("toast");
 
+  const homeFeaturedGrid = document.getElementById("home-featured-grid");
+  const homeCollectionGrid = document.getElementById("home-collection-grid");
+  const catalogGrid = document.getElementById("catalog-products-grid");
+  const catalogCountEl = document.getElementById("catalog-result-count");
+  const catalogEmptyEl = document.getElementById("catalog-empty");
+  const searchInput = document.getElementById("product-search");
+  const filterButtons = document.querySelectorAll(".filter-btn");
+  const resetFilterBtn = document.getElementById("reset-filter-btn");
+
+  const detailBreadcrumbCode = document.getElementById("detail-breadcrumb-code");
+  const detailContainer = document.getElementById("product-detail-container");
+  const relatedProductsGrid = document.getElementById("related-products-grid");
+
+  const blogListGrid = document.getElementById("blog-list-grid");
+  const blogBreadcrumbTitle = document.getElementById("blog-breadcrumb-title");
+  const blogDetailContainer = document.getElementById("blog-detail-container");
+  const blogRelatedProducts = document.getElementById("blog-related-products");
+
+  const newsletterForm = document.getElementById("newsletter-form");
+  const newsletterEmailInput = document.getElementById("newsletter-email");
+  const newsletterFeedback = document.getElementById("newsletter-feedback");
+
+  const contactForm = document.getElementById("contact-form");
+  const contactNameInput = document.getElementById("contact-name");
+  const contactEmailInput = document.getElementById("contact-email");
+  const contactMessageInput = document.getElementById("contact-message");
+  const errorContactName = document.getElementById("error-contact-name");
+  const errorContactEmail = document.getElementById("error-contact-email");
+  const errorContactMessage = document.getElementById("error-contact-message");
+  const contactSuccess = document.getElementById("contact-success");
+
+  // ==========================================================
+  // TIỆN ÍCH CHUNG
+  // ==========================================================
   function formatVnd(amount) {
     const num = Math.max(0, Math.round(Number(amount) || 0));
     return `${String(num).replace(/\B(?=(\d{3})+(?!\d))/g, ".")}đ`;
@@ -88,474 +72,578 @@ const db = getFirestore(firebaseApp);
       .replace(/'/g, "&#39;");
   }
 
-  function applyStoreLogo() {
-    if (typeof STORE_LOGO_DATA_URI !== "string" || !STORE_LOGO_DATA_URI) return;
-    document.querySelectorAll(".js-store-logo").forEach((img) => {
-      img.src = STORE_LOGO_DATA_URI;
-    });
-    const favicon = document.querySelector(".js-store-favicon");
-    if (favicon) {
-      favicon.href = STORE_LOGO_DATA_URI;
-    }
-  }
-
-  function loadCart() {
-    try {
-      const raw = localStorage.getItem(CART_STORAGE_KEY);
-      if (!raw) return [];
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return [];
-      const validIds = new Set(PRODUCTS.map((p) => p.id));
-      return parsed
-        .filter((item) => item && validIds.has(item.id) && Number(item.qty) > 0)
-        .map((item) => ({ id: item.id, qty: Math.floor(Number(item.qty)) }));
-    } catch {
-      return [];
-    }
-  }
-
-  function saveCart() {
-    try {
-      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
-    } catch {
-      // Bỏ qua nếu trình duyệt chặn storage
-    }
-  }
-
-  function findProduct(id) {
-    return PRODUCTS.find((item) => item.id === id) || null;
-  }
-
-  function calculateTotals() {
-    let totalItems = 0;
-    let subtotal = 0;
-
-    for (const entry of cart) {
-      const product = findProduct(entry.id);
-      if (!product) continue;
-      totalItems += entry.qty;
-      subtotal += product.price * entry.qty;
-    }
-
-    const shipping =
-      subtotal === 0 || subtotal >= FREESHIP_THRESHOLD ? 0 : SHIPPING_FEE;
-    const total = subtotal + shipping;
-
-    return { totalItems, subtotal, shipping, total };
-  }
-
-  function renderProducts() {
-    const list =
-      currentCategory === "all"
-        ? PRODUCTS
-        : PRODUCTS.filter((p) => p.category === currentCategory);
-
-    productsGrid.innerHTML = list
-      .map(
-        (product) => `
-      <article class="product-card">
-        <div class="product-media">
-          <img src="${product.image}" alt="${escapeHtml(product.name)}" width="240" height="240" loading="lazy" decoding="async" />
-          ${product.badge ? `<span class="product-badge">${escapeHtml(product.badge)}</span>` : ""}
-        </div>
-        <span class="product-category">${escapeHtml(product.categoryLabel)}</span>
-        <h3 class="product-title">${escapeHtml(product.name)}</h3>
-        <p class="product-desc">${escapeHtml(product.description)}</p>
-        <div class="product-footer">
-          <span class="product-price">${formatVnd(product.price)}</span>
-          <button
-            type="button"
-            class="add-cart-btn"
-            data-add-id="${escapeHtml(product.id)}"
-          >
-            + Thêm vào giỏ
-          </button>
-        </div>
-      </article>
-    `
-      )
-      .join("");
-  }
-
-  function renderCart() {
-    const { totalItems, subtotal, shipping, total } = calculateTotals();
-
-    cartCountBadge.textContent = String(totalItems);
-    drawerItemSummary.textContent = `${totalItems} sản phẩm`;
-
-    const progress = Math.min(100, Math.round((subtotal / FREESHIP_THRESHOLD) * 100));
-    freeshipFillEl.style.width = `${progress}%`;
-
-    if (subtotal === 0) {
-      freeshipTextEl.innerHTML = `Miễn phí giao hàng cho đơn từ <strong>${formatVnd(
-        FREESHIP_THRESHOLD
-      )}</strong>!`;
-    } else if (subtotal < FREESHIP_THRESHOLD) {
-      const remaining = FREESHIP_THRESHOLD - subtotal;
-      freeshipTextEl.innerHTML = `Mua thêm <strong>${formatVnd(
-        remaining
-      )}</strong> để được miễn phí giao hàng!`;
-    } else {
-      freeshipTextEl.innerHTML = `🎉 Tuyệt vời! Đơn hàng của bạn được <strong>miễn phí giao hàng</strong>.`;
-    }
-
-    if (cart.length === 0) {
-      cartEmptyEl.hidden = false;
-      cartListEl.innerHTML = "";
-      cartCheckoutWrap.hidden = true;
-      return;
-    }
-
-    cartEmptyEl.hidden = true;
-    cartCheckoutWrap.hidden = false;
-
-    cartListEl.innerHTML = cart
-      .map((entry) => {
-        const product = findProduct(entry.id);
-        if (!product) return "";
-        return `
-        <li class="cart-item">
-          <img
-            src="${product.image}"
-            alt="${escapeHtml(product.name)}"
-            class="cart-item-img"
-          />
-          <div class="cart-item-info">
-            <div class="cart-item-top">
-              <h4 class="cart-item-name">${escapeHtml(product.name)}</h4>
-              <button
-                type="button"
-                class="cart-remove-btn"
-                data-remove-id="${escapeHtml(product.id)}"
-                aria-label="Xóa ${escapeHtml(product.name)}"
-              >
-                Xóa
-              </button>
-            </div>
-            <div class="cart-item-bottom">
-              <span class="cart-item-price">${formatVnd(product.price * entry.qty)}</span>
-              <div class="qty-control">
-                <button
-                  type="button"
-                  class="qty-btn"
-                  data-qty-action="decrease"
-                  data-id="${escapeHtml(product.id)}"
-                  aria-label="Giảm số lượng ${escapeHtml(product.name)}"
-                >
-                  −
-                </button>
-                <span class="qty-value">${entry.qty}</span>
-                <button
-                  type="button"
-                  class="qty-btn"
-                  data-qty-action="increase"
-                  data-id="${escapeHtml(product.id)}"
-                  aria-label="Tăng số lượng ${escapeHtml(product.name)}"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-          </div>
-        </li>
-      `;
-      })
-      .join("");
-
-    summarySubtotalEl.textContent = formatVnd(subtotal);
-    summaryShippingEl.textContent =
-      shipping === 0 ? "Miễn phí (0đ)" : formatVnd(shipping);
-    summaryTotalEl.textContent = formatVnd(total);
-  }
-
-  function addToCart(productId) {
-    const product = findProduct(productId);
-    if (!product) return;
-
-    const existing = cart.find((item) => item.id === productId);
-    if (existing) {
-      existing.qty += 1;
-    } else {
-      cart.push({ id: productId, qty: 1 });
-    }
-
-    saveCart();
-    renderCart();
-    showToast(`Đã thêm "${product.name}" vào giỏ hàng`);
-  }
-
-  function updateQuantity(productId, delta) {
-    const index = cart.findIndex((item) => item.id === productId);
-    if (index === -1) return;
-
-    cart[index].qty += delta;
-    if (cart[index].qty <= 0) {
-      cart.splice(index, 1);
-    }
-
-    saveCart();
-    renderCart();
-  }
-
-  function removeFromCart(productId) {
-    cart = cart.filter((item) => item.id !== productId);
-    saveCart();
-    renderCart();
-  }
-
-  function openCart() {
-    drawerBackdrop.hidden = false;
-    cartDrawer.inert = false;
-    cartDrawer.classList.add("open");
-    cartDrawer.setAttribute("aria-hidden", "false");
-    document.body.style.overflow = "hidden";
-  }
-
-  function closeCart() {
-    cartDrawer.classList.remove("open");
-    cartDrawer.setAttribute("aria-hidden", "true");
-    cartDrawer.inert = true;
-    drawerBackdrop.hidden = true;
-    document.body.style.overflow = "";
-  }
-
   function showToast(message) {
     toastEl.textContent = message;
     toastEl.hidden = false;
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       toastEl.hidden = true;
-    }, 2200);
+    }, 2400);
   }
 
-  function clearFormErrors() {
-    errorNameEl.textContent = "";
-    errorPhoneEl.textContent = "";
-    errorAddressEl.textContent = "";
-    errorConsentEl.textContent = "";
-    if (errorSubmitEl) errorSubmitEl.textContent = "";
-  }
-
-  function validateOrderForm() {
-    clearFormErrors();
-    let isValid = true;
-
-    const name = nameInput.value.trim();
-    const rawPhone = phoneInput.value.trim().replace(/[\s.-]/g, "");
-    const address = addressInput.value.trim();
-
-    if (name.length < 2) {
-      errorNameEl.textContent = "Vui lòng nhập họ tên đầy đủ.";
-      isValid = false;
-    }
-
-    if (!/^(0|\+84)\d{9,10}$/.test(rawPhone)) {
-      errorPhoneEl.textContent = "Vui lòng nhập số điện thoại hợp lệ (10–11 số).";
-      isValid = false;
-    }
-
-    if (address.length < 8) {
-      errorAddressEl.textContent = "Vui lòng nhập địa chỉ giao hàng chi tiết.";
-      isValid = false;
-    }
-
-    if (!consentInput.checked) {
-      errorConsentEl.textContent =
-        "Bạn cần tích xác nhận đồng ý sử dụng thông tin để giao hàng.";
-      isValid = false;
-    }
-
-    return {
-      isValid,
-      data: {
-        name,
-        phone: rawPhone,
-        address,
-        note: noteInput.value.trim()
-      }
-    };
-  }
-
-  function generateOrderCode() {
-    const now = new Date();
-    const yy = String(now.getFullYear()).slice(-2);
-    const mm = String(now.getMonth() + 1).padStart(2, "0");
-    const rand = Math.floor(1000 + Math.random() * 9000);
-    return `TB-${yy}${mm}-${rand}`;
-  }
-
-  function openOrderModal(order) {
-    modalCustomerNameEl.textContent = order.name;
-    modalOrderCodeEl.textContent = order.code;
-
-    const itemsSummary = order.items
-      .map((item) => `${escapeHtml(item.name)} × ${item.qty}`)
-      .join(", ");
-
-    modalOrderReceiptEl.innerHTML = `
-      <p><strong>Sản phẩm:</strong> ${itemsSummary}</p>
-      <p><strong>Số điện thoại:</strong> ${escapeHtml(order.phone)}</p>
-      <p><strong>Địa chỉ:</strong> ${escapeHtml(order.address)}</p>
-      ${order.note ? `<p><strong>Ghi chú:</strong> ${escapeHtml(order.note)}</p>` : ""}
-      <p><strong>Phí giao hàng:</strong> ${
-        order.shipping === 0 ? "Miễn phí (0đ)" : formatVnd(order.shipping)
-      }</p>
-      <p><strong>Tổng thanh toán (COD):</strong> ${formatVnd(order.total)}</p>
-    `;
-
-    orderModal.hidden = false;
-    document.body.style.overflow = "hidden";
-  }
-
-  function closeOrderModal() {
-    orderModal.hidden = true;
-    document.body.style.overflow = "";
-  }
-
-  // === SỰ KIỆN ===
-  filterButtons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      currentCategory = btn.dataset.category || "all";
-      filterButtons.forEach((b) => {
-        const active = b === btn;
-        b.classList.toggle("active", active);
-        b.setAttribute("aria-selected", String(active));
-      });
-      renderProducts();
+  // ==========================================================
+  // HỖ TRỢ UTM (E-MARKETING)
+  // ==========================================================
+  function captureUtmParams() {
+    const params = new URLSearchParams(window.location.search);
+    const keys = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
+    const found = {};
+    keys.forEach((k) => {
+      const val = params.get(k);
+      if (val) found[k] = val.trim();
     });
-  });
+    if (Object.keys(found).length > 0) {
+      try {
+        sessionStorage.setItem(UTM_STORAGE_KEY, JSON.stringify(found));
+      } catch {
+        // Bỏ qua nếu trình duyệt hạn chế sessionStorage
+      }
+    }
+  }
 
-  productsGrid.addEventListener("click", (event) => {
-    const addBtn = event.target.closest("[data-add-id]");
-    if (!addBtn) return;
-    addToCart(addBtn.dataset.addId);
-  });
+  function getSavedUtmParams() {
+    try {
+      const raw = sessionStorage.getItem(UTM_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  }
 
-  cartListEl.addEventListener("click", (event) => {
-    const removeBtn = event.target.closest("[data-remove-id]");
-    if (removeBtn) {
-      removeFromCart(removeBtn.dataset.removeId);
+  function buildShareUrl(productCode) {
+    const base = `${window.location.origin}${window.location.pathname}`;
+    const utm = new URLSearchParams({
+      utm_source: "website",
+      utm_medium: "share",
+      utm_campaign: `product_${productCode.toLowerCase()}`
+    });
+    return `${base}?${utm.toString()}#product/${productCode}`;
+  }
+
+  // ==========================================================
+  // GOOGLE ANALYTICS 4 (GA4) – KHÔNG GỬI DỮ LIỆU CÁ NHÂN
+  // ==========================================================
+  function initGA4() {
+    if (!GA4_MEASUREMENT_ID || !/^G-[A-Z0-9]+$/i.test(GA4_MEASUREMENT_ID)) {
       return;
     }
 
-    const qtyBtn = event.target.closest("[data-qty-action]");
-    if (qtyBtn) {
-      const delta = qtyBtn.dataset.qtyAction === "increase" ? 1 : -1;
-      updateQuantity(qtyBtn.dataset.id, delta);
-    }
-  });
-
-  openCartBtn.addEventListener("click", openCart);
-  closeCartBtn.addEventListener("click", closeCart);
-  drawerBackdrop.addEventListener("click", closeCart);
-
-  browseProductsBtn.addEventListener("click", () => {
-    closeCart();
-    document.getElementById("san-pham").scrollIntoView({ behavior: "smooth" });
-  });
-
-  function formatFirestoreError(err) {
-    const code = err && err.code ? String(err.code) : "";
-    if (code === "permission-denied") {
-      return "Chưa được phép gửi đơn hàng lên hệ thống. Vui lòng thử lại sau.";
-    }
-    if (code === "unavailable" || code === "deadline-exceeded") {
-      return "Kết nối đến máy chủ đặt hàng bị gián đoạn. Vui lòng kiểm tra mạng và thử lại.";
-    }
-    return "Không thể gửi đơn hàng lúc này. Vui lòng thử lại sau ít phút.";
-  }
-
-  checkoutForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (cart.length === 0 || isSubmitting) return;
-
-    const { isValid, data } = validateOrderForm();
-    if (!isValid) return;
-
-    const { subtotal, shipping, total } = calculateTotals();
-    const orderItems = cart
-      .map((entry) => {
-        const product = findProduct(entry.id);
-        return product ? { name: product.name, qty: entry.qty, price: product.price } : null;
-      })
-      .filter(Boolean);
-
-    const order = {
-      code: generateOrderCode(),
-      ...data,
-      items: orderItems,
-      subtotal,
-      shipping,
-      total
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function gtag() {
+      window.dataLayer.push(arguments);
     };
 
-    isSubmitting = true;
-    submitOrderBtn.disabled = true;
-    submitOrderBtn.textContent = "Đang gửi đơn hàng...";
-    if (errorSubmitEl) errorSubmitEl.textContent = "";
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(
+      GA4_MEASUREMENT_ID
+    )}`;
+    document.head.appendChild(script);
 
-    try {
-      await addDoc(collection(db, "donhang"), {
-        orderCode: order.code,
-        customerName: order.name,
-        phone: order.phone,
-        address: order.address,
-        note: order.note,
-        items: order.items,
-        subtotal: order.subtotal,
-        shippingFee: order.shipping,
-        totalAmount: order.total,
-        paymentMethod: "COD",
-        consent: true,
-        status: "new",
-        createdAt: serverTimestamp()
-      });
+    window.gtag("js", new Date());
+    // Tắt send_page_view tự động để tránh ghi nhận trùng page_view khi đổi trang
+    window.gtag("config", GA4_MEASUREMENT_ID, {
+      send_page_view: false,
+      anonymize_ip: true
+    });
+  }
 
-      cart = [];
-      saveCart();
-      renderCart();
-      checkoutForm.reset();
-      clearFormErrors();
-      closeCart();
-      openOrderModal(order);
-    } catch (err) {
-      console.error("Lỗi ghi đơn hàng lên Firestore:", err);
-      const msg = formatFirestoreError(err);
-      if (errorSubmitEl) errorSubmitEl.textContent = msg;
-      showToast(msg);
-    } finally {
-      isSubmitting = false;
-      submitOrderBtn.disabled = false;
-      submitOrderBtn.textContent = "Đặt hàng ngay (COD)";
+  function trackEvent(eventName, params = {}) {
+    if (typeof window.gtag !== "function" || !GA4_MEASUREMENT_ID) {
+      return;
+    }
+    const utm = getSavedUtmParams();
+    window.gtag("event", eventName, {
+      ...utm,
+      ...params
+    });
+  }
+
+  function trackPageView(pagePath, pageTitle) {
+    if (pagePath === lastTrackedPath) return;
+    lastTrackedPath = pagePath;
+    trackEvent("page_view", {
+      page_path: pagePath,
+      page_title: pageTitle
+    });
+  }
+
+  // ==========================================================
+  // RENDER SẢN PHẨM (CHỈ ĐÚNG 6 MẪU CHARM TB01 – TB06)
+  // ==========================================================
+  function createProductCardHtml(product, sourceLocation) {
+    return `
+      <article class="product-card">
+        <a
+          href="#product/${escapeHtml(product.code)}"
+          class="product-media js-select-product"
+          data-code="${escapeHtml(product.code)}"
+          data-source="${escapeHtml(sourceLocation)}"
+        >
+          <img
+            src="${escapeHtml(product.image)}"
+            alt="${escapeHtml(product.name)}"
+            width="675"
+            height="900"
+            loading="lazy"
+            decoding="async"
+          />
+          <span class="product-code-pill">${escapeHtml(product.code)}</span>
+          ${product.badge ? `<span class="product-badge">${escapeHtml(product.badge)}</span>` : ""}
+        </a>
+        <span class="product-style">${escapeHtml(product.styleLabel)}</span>
+        <h3 class="product-title">${escapeHtml(product.name)}</h3>
+        <p class="product-desc">${escapeHtml(product.shortDesc)}</p>
+        <div class="product-price">${formatVnd(product.price)}</div>
+        <div class="product-actions">
+          <a
+            href="#product/${escapeHtml(product.code)}"
+            class="btn btn-outline js-select-product"
+            data-code="${escapeHtml(product.code)}"
+            data-source="${escapeHtml(sourceLocation)}"
+          >
+            XEM CHI TIẾT
+          </a>
+          <a
+            href="${escapeHtml(product.shopeeUrl)}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-shopee js-shopee-buy"
+            data-code="${escapeHtml(product.code)}"
+            data-source="${escapeHtml(sourceLocation)}"
+          >
+            MUA NGAY TRÊN SHOPEE
+          </a>
+        </div>
+      </article>
+    `;
+  }
+
+  function renderHomeProducts() {
+    const featured = PRODUCTS.filter((p) => p.featured).slice(0, 4);
+    homeFeaturedGrid.innerHTML = featured
+      .map((p) => createProductCardHtml(p, "home_featured"))
+      .join("");
+
+    homeCollectionGrid.innerHTML = PRODUCTS.map((p) =>
+      createProductCardHtml(p, "home_collection")
+    ).join("");
+  }
+
+  function renderCatalogProducts() {
+    const q = searchQuery.trim().toLowerCase();
+    const filtered = PRODUCTS.filter((product) => {
+      const matchStyle = activeStyle === "all" || product.style === activeStyle;
+      const haystack =
+        `${product.code} ${product.name} ${product.shortDesc} ${product.styleLabel}`.toLowerCase();
+      const matchQuery = !q || haystack.includes(q);
+      return matchStyle && matchQuery;
+    });
+
+    catalogCountEl.textContent = `Đang hiển thị ${filtered.length} / ${PRODUCTS.length} sản phẩm`;
+
+    if (filtered.length === 0) {
+      catalogGrid.innerHTML = "";
+      catalogEmptyEl.hidden = false;
+      return;
+    }
+
+    catalogEmptyEl.hidden = true;
+    catalogGrid.innerHTML = filtered
+      .map((p) => createProductCardHtml(p, "products_page"))
+      .join("");
+  }
+
+  function renderProductDetail(code) {
+    const product =
+      PRODUCTS.find((p) => p.code.toLowerCase() === String(code || "").toLowerCase()) ||
+      PRODUCTS[0];
+
+    detailBreadcrumbCode.textContent = product.code;
+
+    detailContainer.innerHTML = `
+      <div class="detail-photo">
+        <img
+          src="${escapeHtml(product.image)}"
+          alt="${escapeHtml(product.name)}"
+          width="675"
+          height="900"
+          decoding="async"
+        />
+      </div>
+      <div class="detail-info">
+        <div class="detail-meta-row">
+          <span class="detail-code">Mã sản phẩm: ${escapeHtml(product.code)}</span>
+          <span class="product-style">${escapeHtml(product.styleLabel)}</span>
+        </div>
+        <h1 class="detail-title">${escapeHtml(product.name)}</h1>
+        <p class="detail-price">${formatVnd(product.price)}</p>
+        <p class="detail-desc">${escapeHtml(product.description)}</p>
+
+        <div class="detail-note-box">
+          <strong>Thông tin mua hàng:</strong>
+          <ul>
+            <li>Phân loại: Charm điện thoại handmade Tiny Beads.</li>
+            <li>Kênh bán chính thức: Chỉ bán trực tiếp trên Shopee.</li>
+            <li>Nhấn nút bên dưới để mở đúng trang sản phẩm trên Shopee.</li>
+          </ul>
+        </div>
+
+        <div class="detail-cta-group">
+          <a
+            href="${escapeHtml(product.shopeeUrl)}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-shopee js-shopee-buy"
+            data-code="${escapeHtml(product.code)}"
+            data-source="product_detail"
+          >
+            🛍️ MUA NGAY TRÊN SHOPEE
+          </a>
+          <button
+            type="button"
+            class="btn btn-soft js-share-product"
+            data-code="${escapeHtml(product.code)}"
+          >
+            🔗 Chia sẻ sản phẩm
+          </button>
+        </div>
+
+        <a href="#products" class="text-link">← Quay lại danh sách 6 sản phẩm</a>
+      </div>
+    `;
+
+    const related = PRODUCTS.filter((p) => p.code !== product.code).slice(0, 3);
+    relatedProductsGrid.innerHTML = related
+      .map((p) => createProductCardHtml(p, "product_related"))
+      .join("");
+
+    trackEvent("view_item", {
+      currency: "VND",
+      value: product.price,
+      items: [
+        {
+          item_id: product.code,
+          item_name: product.name,
+          item_category: "Charm điện thoại",
+          price: product.price
+        }
+      ]
+    });
+
+    return product;
+  }
+
+  // ==========================================================
+  // RENDER BLOG (5 BÀI VIẾT + CHI TIẾT)
+  // ==========================================================
+  function renderBlogList() {
+    blogListGrid.innerHTML = BLOG_POSTS.map(
+      (post) => `
+      <article class="blog-card">
+        <a href="#blog/${escapeHtml(post.slug)}" class="blog-card-media">
+          <img
+            src="${escapeHtml(post.image)}"
+            alt="${escapeHtml(post.title)}"
+            loading="lazy"
+            decoding="async"
+          />
+        </a>
+        <div class="blog-card-body">
+          <div class="blog-meta">
+            <span>${escapeHtml(post.category)}</span>
+            <span>•</span>
+            <span>${escapeHtml(post.readTime)}</span>
+          </div>
+          <h2>${escapeHtml(post.title)}</h2>
+          <p>${escapeHtml(post.excerpt)}</p>
+          <a href="#blog/${escapeHtml(post.slug)}" class="btn btn-outline">Đọc bài viết</a>
+        </div>
+      </article>
+    `
+    ).join("");
+  }
+
+  function renderBlogDetail(slug) {
+    const post = BLOG_POSTS.find((p) => p.slug === slug) || BLOG_POSTS[0];
+    blogBreadcrumbTitle.textContent = post.title;
+
+    blogDetailContainer.innerHTML = `
+      <div class="blog-meta">
+        <span>${escapeHtml(post.category)}</span>
+        <span>•</span>
+        <span>${escapeHtml(post.readTime)}</span>
+      </div>
+      <h1>${escapeHtml(post.title)}</h1>
+      <img
+        src="${escapeHtml(post.image)}"
+        alt="${escapeHtml(post.title)}"
+        class="blog-article-cover"
+        decoding="async"
+      />
+      ${post.content.map((para) => `<p>${escapeHtml(para)}</p>`).join("")}
+      <div class="blog-article-footer">
+        <a href="#blog" class="btn btn-outline">← Quay lại danh sách bài viết</a>
+        <a href="#products" class="btn btn-primary">Xem 6 mẫu charm điện thoại</a>
+      </div>
+    `;
+
+    const related = PRODUCTS.filter((p) => post.relatedCodes.includes(p.code));
+    if (related.length > 0) {
+      blogRelatedProducts.innerHTML = `
+        <h2>Mẫu charm gợi ý trong bài viết</h2>
+        <div class="products-grid">
+          ${related.map((p) => createProductCardHtml(p, "blog_related")).join("")}
+        </div>
+      `;
+    } else {
+      blogRelatedProducts.innerHTML = "";
+    }
+
+    return post;
+  }
+
+  // ==========================================================
+  // ĐIỀU HƯỚNG 5 TRANG (KHÔNG LỖI 404)
+  // ==========================================================
+  function showView(viewId, activeNavKey, pageTitle, pagePath) {
+    pageViews.forEach((section) => {
+      section.hidden = section.dataset.view !== viewId;
+    });
+
+    navLinks.forEach((link) => {
+      link.classList.toggle("active", link.dataset.page === activeNavKey);
+    });
+
+    document.title = pageTitle;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    mainNav.classList.remove("open");
+    menuToggleBtn.setAttribute("aria-expanded", "false");
+
+    trackPageView(pagePath, pageTitle);
+  }
+
+  function handleRoute() {
+    const rawHash = (window.location.hash || "#home").replace(/^#\/?/, "").trim();
+    const parts = rawHash.split("/").filter(Boolean);
+    const route = (parts[0] || "home").toLowerCase();
+
+    if (route === "about") {
+      showView("about", "about", "Giới thiệu | Tiny Beads – Tiệm Xỏ Hạt", "/about");
+      return;
+    }
+
+    if (route === "products") {
+      renderCatalogProducts();
+      showView("products", "products", "Sản phẩm Charm Điện Thoại | Tiny Beads", "/products");
+      return;
+    }
+
+    if (route === "product" && parts[1]) {
+      const product = renderProductDetail(parts[1]);
+      showView(
+        "product-detail",
+        "products",
+        `${product.code} – ${product.name} | Tiny Beads`,
+        `/product/${product.code}`
+      );
+      return;
+    }
+
+    if (route === "blog" && parts[1]) {
+      const post = renderBlogDetail(parts[1]);
+      showView("blog-detail", "blog", `${post.title} | Blog Tiny Beads`, `/blog/${post.slug}`);
+      return;
+    }
+
+    if (route === "blog") {
+      showView("blog", "blog", "Blog – Tin tức | Tiny Beads – Tiệm Xỏ Hạt", "/blog");
+      return;
+    }
+
+    if (route === "contact") {
+      showView("contact", "contact", "Liên hệ | Tiny Beads – Tiệm Xỏ Hạt", "/contact");
+      return;
+    }
+
+    // Mặc định hiển thị Trang chủ (không bao giờ 404)
+    showView(
+      "home",
+      "home",
+      "Tiny Beads – Tiệm Xỏ Hạt | Charm Điện Thoại Handmade Pastel",
+      "/"
+    );
+  }
+
+  // ==========================================================
+  // SỰ KIỆN TƯƠNG TÁC & ĐO LƯỜNG GA4
+  // ==========================================================
+  document.addEventListener("click", async (event) => {
+    const selectLink = event.target.closest(".js-select-product");
+    if (selectLink) {
+      const code = selectLink.dataset.code;
+      const product = PRODUCTS.find((p) => p.code === code);
+      if (product) {
+        trackEvent("select_item", {
+          item_list_name: selectLink.dataset.source || "catalog",
+          items: [
+            {
+              item_id: product.code,
+              item_name: product.name,
+              price: product.price
+            }
+          ]
+        });
+      }
+      return;
+    }
+
+    const shopeeBtn = event.target.closest(".js-shopee-buy");
+    if (shopeeBtn) {
+      const code = shopeeBtn.dataset.code;
+      const product = PRODUCTS.find((p) => p.code === code);
+      if (product) {
+        trackEvent("click_shopee", {
+          item_id: product.code,
+          item_name: product.name,
+          price: product.price,
+          currency: "VND",
+          source_location: shopeeBtn.dataset.source || "website",
+          outbound_url: product.shopeeUrl
+        });
+      }
+      return;
+    }
+
+    const shareBtn = event.target.closest(".js-share-product");
+    if (shareBtn) {
+      const code = shareBtn.dataset.code;
+      const product = PRODUCTS.find((p) => p.code === code);
+      if (!product) return;
+
+      const shareUrl = buildShareUrl(product.code);
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: `${product.name} – Tiny Beads`,
+            text: `Xem mẫu charm điện thoại ${product.code} đồng giá 15.000đ tại Tiny Beads:`,
+            url: shareUrl
+          });
+          return;
+        } catch {
+          // Người dùng đóng hộp thoại chia sẻ
+        }
+      }
+
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        showToast(`Đã sao chép link chia sẻ kèm UTM cho ${product.code}!`);
+      } catch {
+        showToast(`Link chia sẻ: ${shareUrl}`);
+      }
     }
   });
 
-  closeOrderModalBtn.addEventListener("click", closeOrderModal);
-  orderModal.addEventListener("click", (event) => {
-    if (event.target === orderModal) closeOrderModal();
+  if (searchInput) {
+    searchInput.addEventListener("input", () => {
+      searchQuery = searchInput.value || "";
+      renderCatalogProducts();
+    });
+  }
+
+  filterButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeStyle = btn.dataset.style || "all";
+      filterButtons.forEach((b) => {
+        const isActive = b === btn;
+        b.classList.toggle("active", isActive);
+        b.setAttribute("aria-selected", String(isActive));
+      });
+      renderCatalogProducts();
+    });
   });
+
+  if (resetFilterBtn) {
+    resetFilterBtn.addEventListener("click", () => {
+      activeStyle = "all";
+      searchQuery = "";
+      if (searchInput) searchInput.value = "";
+      filterButtons.forEach((b) => {
+        const isAll = b.dataset.style === "all";
+        b.classList.toggle("active", isAll);
+        b.setAttribute("aria-selected", String(isAll));
+      });
+      renderCatalogProducts();
+    });
+  }
+
+  if (newsletterForm) {
+    newsletterForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const email = newsletterEmailInput.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        newsletterFeedback.textContent = "Vui lòng nhập địa chỉ email hợp lệ.";
+        newsletterFeedback.className = "field-feedback is-error";
+        return;
+      }
+      newsletterFeedback.textContent =
+        "Cảm ơn bạn đã đăng ký nhận thông tin mẫu charm mới từ Tiny Beads!";
+      newsletterFeedback.className = "field-feedback is-ok";
+      newsletterForm.reset();
+      showToast("Đăng ký nhận tin thành công!");
+    });
+  }
+
+  if (contactForm) {
+    contactForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      errorContactName.textContent = "";
+      errorContactEmail.textContent = "";
+      errorContactMessage.textContent = "";
+      contactSuccess.hidden = true;
+
+      const name = contactNameInput.value.trim();
+      const email = contactEmailInput.value.trim();
+      const msg = contactMessageInput.value.trim();
+      let valid = true;
+
+      if (name.length < 2) {
+        errorContactName.textContent = "Vui lòng nhập họ tên đầy đủ.";
+        valid = false;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        errorContactEmail.textContent = "Vui lòng nhập địa chỉ email hợp lệ.";
+        valid = false;
+      }
+      if (msg.length < 6) {
+        errorContactMessage.textContent = "Vui lòng nhập nội dung cần hỗ trợ.";
+        valid = false;
+      }
+
+      if (!valid) return;
+
+      contactSuccess.textContent =
+        "Cảm ơn bạn đã liên hệ Tiny Beads! Tiệm đã ghi nhận nội dung và sẽ phản hồi sớm nhất.";
+      contactSuccess.hidden = false;
+      contactForm.reset();
+      showToast("Đã gửi thông tin liên hệ thành công!");
+    });
+  }
 
   menuToggleBtn.addEventListener("click", () => {
     const isOpen = mainNav.classList.toggle("open");
     menuToggleBtn.setAttribute("aria-expanded", String(isOpen));
   });
 
-  mainNav.querySelectorAll("a").forEach((link) => {
-    link.addEventListener("click", () => {
-      mainNav.classList.remove("open");
-      menuToggleBtn.setAttribute("aria-expanded", "false");
-    });
-  });
+  window.addEventListener("hashchange", handleRoute);
 
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      if (!orderModal.hidden) closeOrderModal();
-      else if (cartDrawer.classList.contains("open")) closeCart();
-    }
-  });
-
-  // === KHỞI TẠO ===
-  applyStoreLogo();
-  renderProducts();
-  renderCart();
+  // ==========================================================
+  // KHỞI TẠO WEBSITE
+  // ==========================================================
+  captureUtmParams();
+  initGA4();
+  renderHomeProducts();
+  renderCatalogProducts();
+  renderBlogList();
+  handleRoute();
 })();
